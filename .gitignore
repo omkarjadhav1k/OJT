@@ -1,9 +1,0 @@
-# OS / Editor
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-
-# Environment & Logs
-.env
-*.log

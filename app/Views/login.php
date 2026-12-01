@@ -14,7 +14,11 @@ $loggedInUser = $loggedInUser ?? null;
     <title>Login - The Bakery</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.24.0/dist/tabler-icons.min.css">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preload" as="font" type="font/woff2"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/webfonts/fa-solid-900.woff2" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css"
+        crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="<?= clean(baseUrl('Public/css/login.css')) ?>">
 </head>
 
@@ -32,7 +36,7 @@ $loggedInUser = $loggedInUser ?? null;
             <div class="login-card">
                 <div class="card-emblem">
                     <span class="emblem-line"></span>
-                    <i class="ti ti-chef-hat chef-hat-icon"></i>
+                    <i class="fa-solid fa-cake-candles chef-hat-icon" aria-hidden="true"></i>
                     <span class="emblem-line"></span>
                 </div>
 
@@ -60,18 +64,18 @@ $loggedInUser = $loggedInUser ?? null;
                 <form id="loginForm" class="login-form" action="<?= clean(baseUrl('login')) ?>" method="POST"
                     novalidate>
                     <div class="input-group">
-                        <span class="input-icon"><i class="ti ti-mail"></i></span>
+                        <span class="input-icon"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
                         <input type="email" id="user_email" name="user_email" placeholder="Enter your email"
                             value="<?= clean($oldEmail) ?>" required>
                     </div>
 
                     <div class="input-group password-group">
-                        <span class="input-icon"><i class="ti ti-lock"></i></span>
+                        <span class="input-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
                         <input type="password" id="user_password" name="user_password" placeholder="Enter password"
                             required>
                         <button type="button" id="togglePassword" class="toggle-password">
-                            <i class="ti ti-eye-off icon-eye-closed"></i>
-                            <i class="ti ti-eye icon-eye-open"></i>
+                            <i class="fa-solid fa-eye-slash icon-eye-closed" aria-hidden="true"></i>
+                            <i class="fa-solid fa-eye icon-eye-open" aria-hidden="true"></i>
                         </button>
                     </div>
 
@@ -85,7 +89,7 @@ $loggedInUser = $loggedInUser ?? null;
 
                     <button type="submit" class="login-btn">
                         <span>Login</span>
-                        <i class="ti ti-arrow-right"></i>
+                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                     </button>
                 </form>
             </div>

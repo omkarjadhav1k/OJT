@@ -79,3 +79,8 @@ CREATE TABLE sales (
     FOREIGN KEY (customer_id) REFERENCES customers(customer_id) ON DELETE SET NULL ON UPDATE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Seed: Default Admin User
+
+INSERT INTO users (user_name, user_email, user_password, role) VALUES
+('admin1', 'admin1@bakery.com', '$2y$10$tJm4cEyp0Vu1a7XapfKJPeBe4Dx39IRVJaGXV5imSlJfWxV/A5VH2', 'Admin');
