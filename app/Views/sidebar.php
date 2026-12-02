@@ -3,11 +3,13 @@ if (!function_exists('baseUrl')) {
     header('Location: ../../login');
     exit;
 }
-$activePage = $activePage ?? '';
-$userName = trim($user['user_name'] ?? 'Admin');
+
+$activePage  = $activePage ?? '';
+$userName    = trim($user['user_name'] ?? 'Admin');
+$userRole    = trim($user['role'] ?? 'Admin');
 $firstLetter = strtoupper(substr($userName ?: 'A', 0, 1));
-$userPic = trim($user['profile_pic'] ?? '');
-$picUrl = '';
+$userPic     = trim($user['profile_pic'] ?? '');
+$picUrl      = '';
 
 if ($userPic !== '') {
     if (preg_match('#^https?://#i', $userPic)) {
@@ -19,114 +21,109 @@ if ($userPic !== '') {
     }
 }
 ?>
-<link rel="preload" as="font" type="font/woff2" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/webfonts/fa-solid-900.woff2" crossorigin>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="<?= clean(baseUrl('Public/css/sidebar.css')) ?>">
-
 <header class="top-navbar">
-    <a href="<?= baseUrl('dashboard') ?>" class="navbar-brand">
-        <i class="fa-solid fa-bread-slice" aria-hidden="true"></i>
-        <span>The Bakery</span>
-    </a>
+    <div class="navbar-left">
+        <button type="button" class="menu-toggle" id="sidebarToggle" aria-label="Toggle navigation" aria-expanded="false">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        <a href="<?= clean(baseUrl('dashboard')) ?>" class="navbar-brand">
+            <span class="brand-mark">
+                <i class="fa-solid fa-cake-candles"></i>
+            </span>
+            <span class="brand-name">The Bakery</span>
+        </a>
+    </div>
 
     <div class="navbar-profile" id="profileMenu">
-        <button type="button" class="profile-trigger" id="profileTrigger" aria-expanded="false" aria-haspopup="true" title="<?= clean($userName) ?>">
-            <div class="user-avatar">
+        <button type="button" class="profile-trigger" id="profileTrigger" aria-expanded="false" aria-haspopup="true">
+            <span class="user-avatar">
                 <?php if ($picUrl !== ''): ?>
                     <img src="<?= clean($picUrl) ?>" alt="<?= clean($userName) ?>">
                 <?php else: ?>
                     <span><?= clean($firstLetter) ?></span>
                 <?php endif; ?>
-            </div>
-            <i class="fa-solid fa-chevron-down profile-chevron" aria-hidden="true"></i>
+            </span>
+            <span class="profile-meta">
+                <span class="profile-trigger-name"><?= clean($userName) ?></span>
+                <span class="profile-trigger-role"><?= clean($userRole) ?></span>
+            </span>
+            <i class="fa-solid fa-chevron-down profile-chevron"></i>
         </button>
 
         <div class="profile-dropdown" id="profileDropdown" role="menu">
             <div class="dropdown-user-info">
                 <span class="user-name"><?= clean($userName) ?></span>
+                <?php if (!empty($user['user_email'])): ?>
+                    <span class="user-email"><?= clean($user['user_email']) ?></span>
+                <?php endif; ?>
             </div>
-            <a href="<?= baseUrl('admin-settings') ?>" class="dropdown-item <?= $activePage === 'admin-settings' ? 'active' : '' ?>" role="menuitem">
-                <i class="fa-solid fa-gear" aria-hidden="true"></i>
+            <a href="<?= clean(baseUrl('admin-settings')) ?>" class="dropdown-item <?= $activePage === 'admin-settings' ? 'active' : '' ?>" role="menuitem">
+                <i class="fa-solid fa-gear"></i>
                 <span>Settings</span>
             </a>
-            <a href="<?= baseUrl('logout') ?>" class="dropdown-item dropdown-item-logout" role="menuitem">
-                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+            <a href="<?= clean(baseUrl('logout')) ?>" class="dropdown-item dropdown-item-logout" role="menuitem">
+                <i class="fa-solid fa-right-from-bracket"></i>
                 <span>Logout</span>
             </a>
         </div>
     </div>
 </header>
 
-<aside class="sidebar">
-    <ul class="sidebar-menu">
-        <li>
-            <a href="<?= baseUrl('dashboard') ?>" class="<?= $activePage === 'dashboard' ? 'active' : '' ?>">
-                <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
-                <span>Dashboard</span>
-            </a>
-        </li>
-        <li>
-            <a href="<?= baseUrl('manage-orders') ?>" class="<?= $activePage === 'manage-orders' ? 'active' : '' ?>">
-                <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
-                <span>Manage Orders</span>
-            </a>
-        </li>
-        <li>
-            <a href="<?= baseUrl('manage-products') ?>" class="<?= $activePage === 'manage-products' ? 'active' : '' ?>">
-                <i class="fa-solid fa-bread-slice" aria-hidden="true"></i>
-                <span>Manage Products</span>
-            </a>
-        </li>
-        <li>
-            <a href="<?= baseUrl('manage-categories') ?>" class="<?= $activePage === 'manage-categories' ? 'active' : '' ?>">
-                <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
-                <span>Manage Categories</span>
-            </a>
-        </li>
-        <li>
-            <a href="<?= baseUrl('manage-customers') ?>" class="<?= $activePage === 'manage-customers' ? 'active' : '' ?>">
-                <i class="fa-solid fa-users" aria-hidden="true"></i>
-                <span>Manage Customers</span>
-            </a>
-        </li>
-        <li>
-            <a href="<?= baseUrl('admin-settings') ?>" class="<?= $activePage === 'admin-settings' ? 'active' : '' ?>">
-                <i class="fa-solid fa-gear" aria-hidden="true"></i>
-                <span>Admin Settings</span>
-            </a>
-        </li>
-    </ul>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<aside class="sidebar" id="adminSidebar">
+    <div class="sidebar-section">
+        <span class="sidebar-heading">Overview</span>
+        <ul class="sidebar-menu">
+            <li>
+                <a href="<?= clean(baseUrl('dashboard')) ?>" class="<?= $activePage === 'dashboard' ? 'active' : '' ?>">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="sidebar-section">
+        <span class="sidebar-heading">Bakery</span>
+        <ul class="sidebar-menu">
+            <li>
+                <a href="<?= clean(baseUrl('manage-orders')) ?>" class="<?= $activePage === 'manage-orders' ? 'active' : '' ?>">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                    <span>Manage Orders</span>
+                </a>
+            </li>
+            <li>
+                <a href="<?= clean(baseUrl('manage-products')) ?>" class="<?= $activePage === 'manage-products' ? 'active' : '' ?>">
+                    <i class="fa-solid fa-bread-slice"></i>
+                    <span>Manage Products</span>
+                </a>
+            </li>
+            <li>
+                <a href="<?= clean(baseUrl('manage-categories')) ?>" class="<?= $activePage === 'manage-categories' ? 'active' : '' ?>">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Manage Categories</span>
+                </a>
+            </li>
+            <li>
+                <a href="<?= clean(baseUrl('manage-customers')) ?>" class="<?= $activePage === 'manage-customers' ? 'active' : '' ?>">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Manage Customers</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="sidebar-section sidebar-bottom">
+        <span class="sidebar-heading">System</span>
+        <ul class="sidebar-menu">
+            <li>
+                <a href="<?= clean(baseUrl('admin-settings')) ?>" class="<?= $activePage === 'admin-settings' ? 'active' : '' ?>">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Admin Settings</span>
+                </a>
+            </li>
+           
+        </ul>
+    </div>
 </aside>
-
-<script>
-(function () {
-    const profileMenu = document.getElementById('profileMenu');
-    const profileTrigger = document.getElementById('profileTrigger');
-    const profileDropdown = document.getElementById('profileDropdown');
-
-    if (!profileMenu || !profileTrigger || !profileDropdown) return;
-
-    function closeDropdown() {
-        profileDropdown.classList.remove('open');
-        profileTrigger.setAttribute('aria-expanded', 'false');
-    }
-
-    profileTrigger.addEventListener('click', function (e) {
-        e.stopPropagation();
-        const isOpen = profileDropdown.classList.toggle('open');
-        profileTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    });
-
-    document.addEventListener('click', function (e) {
-        if (!profileMenu.contains(e.target)) {
-            closeDropdown();
-        }
-    });
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') {
-            closeDropdown();
-        }
-    });
-})();
-</script>

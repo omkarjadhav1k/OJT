@@ -28,9 +28,7 @@ $loggedInUser = $loggedInUser ?? null;
             <img src="<?= clean(baseUrl('Public/uploads/bakery-bg.jpg')) ?>" alt="The Bakery display counter">
         </div>
 
-        <div class="cream-split-panel">
-            <div class="decor-blob"></div>
-        </div>
+        <div class="cream-split-panel"></div>
 
         <div class="login-card-wrap">
             <div class="login-card">

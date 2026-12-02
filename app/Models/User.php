@@ -45,4 +45,26 @@ class User {
 
         return false;
     }
+
+    public function verifyPasswordById($id, $password) {
+        $sql = "SELECT user_password FROM users WHERE user_id = ?";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+
+        return $row && password_verify($password, $row['user_password']);
+    }
+
+    public function updateProfile($id, $name, $email) {
+        $sql = "UPDATE users SET user_name = ?, user_email = ? WHERE user_id = ?";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([$name, $email, $id]);
+    }
+
+    public function updatePassword($id, $newPassword) {
+        $hashedPassword = password_hash($newPassword, PASSWORD_BCRYPT);
+        $sql = "UPDATE users SET user_password = ? WHERE user_id = ?";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([$hashedPassword, $id]);
+    }
 }

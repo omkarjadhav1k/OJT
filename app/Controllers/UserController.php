@@ -101,6 +101,165 @@ class UserController {
         redirect('dashboard');
     }
 
+    private function getDashboardData() {
+        $db = Database::connect();
+
+        $todaySale = (float)$db->query(
+            "SELECT COALESCE(SUM(total_amount), 0) FROM sales WHERE DATE(sale_date) = CURDATE()"
+        )->fetchColumn();
+
+        $todayCustomers = (int)$db->query(
+            "SELECT COUNT(*) FROM customers WHERE DATE(created_at) = CURDATE()"
+        )->fetchColumn();
+
+        $totalOrders = (int)$db->query(
+            "SELECT COUNT(*) FROM orders"
+        )->fetchColumn();
+
+        $totalCategories = (int)$db->query(
+            "SELECT COUNT(*) FROM categories"
+        )->fetchColumn();
+
+        $totalProducts = (int)$db->query(
+            "SELECT COUNT(*) FROM products"
+        )->fetchColumn();
+
+        $pendingOrders = (int)$db->query(
+            "SELECT COUNT(*) FROM orders WHERE order_status = 'Pending'"
+        )->fetchColumn();
+
+        $stmt = $db->query(
+            "SELECT DATE(sale_date) AS sale_day, COALESCE(SUM(total_amount), 0) AS daily_total
+             FROM sales
+             WHERE sale_date >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+             GROUP BY DATE(sale_date)
+             ORDER BY sale_day ASC"
+        );
+        $rows = $stmt->fetchAll();
+
+        $salesByDay = [];
+        foreach ($rows as $row) {
+            $salesByDay[$row['sale_day']] = (float)$row['daily_total'];
+        }
+
+        $chartLabels = [];
+        $chartValues = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $dateKey = date('Y-m-d', strtotime("-{$i} days"));
+            $chartLabels[] = date('d M', strtotime($dateKey));
+            $chartValues[] = $salesByDay[$dateKey] ?? 0.0;
+        }
+
+        return [
+            'stats' => [
+                'todaySale'       => $todaySale,
+                'todayCustomers'  => $todayCustomers,
+                'totalOrders'     => $totalOrders,
+                'totalCategories' => $totalCategories,
+                'totalProducts'   => $totalProducts,
+                'pendingOrders'   => $pendingOrders,
+            ],
+            'salesChart' => [
+                'labels' => $chartLabels,
+                'values' => $chartValues,
+                'total'  => array_sum($chartValues),
+            ],
+        ];
+    }
+
+    private function handleAdminSettingsPost($user) {
+        $action = $_POST['action'] ?? '';
+        $userId = (int)$user['user_id'];
+
+        if ($action === 'update_profile') {
+            $name  = trim($_POST['user_name'] ?? '');
+            $email = trim($_POST['user_email'] ?? '');
+
+            if ($name === '' || $email === '') {
+                $_SESSION['settings_error'] = 'Name and email are required.';
+                redirect('admin-settings');
+            }
+
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['settings_error'] = 'Please enter a valid email address.';
+                redirect('admin-settings');
+            }
+
+            $existing = $this->model->findByEmail($email);
+            if ($existing && (int)$existing['user_id'] !== $userId) {
+                $_SESSION['settings_error'] = 'That email is already used by another account.';
+                redirect('admin-settings');
+            }
+
+            $this->model->updateProfile($userId, $name, $email);
+            $_SESSION['user_name']  = $name;
+            $_SESSION['user_email'] = $email;
+            $_SESSION['settings_success'] = 'Profile updated successfully.';
+            redirect('admin-settings');
+        }
+
+        if ($action === 'change_password') {
+            $current = $_POST['current_password'] ?? '';
+            $newPass = $_POST['new_password'] ?? '';
+            $confirm = $_POST['confirm_password'] ?? '';
+
+            if ($current === '' || $newPass === '' || $confirm === '') {
+                $_SESSION['settings_error'] = 'All password fields are required.';
+                redirect('admin-settings');
+            }
+
+            if (!$this->model->verifyPasswordById($userId, $current)) {
+                $_SESSION['settings_error'] = 'Current password is incorrect.';
+                redirect('admin-settings');
+            }
+
+            if (strlen($newPass) < 6) {
+                $_SESSION['settings_error'] = 'New password must be at least 6 characters.';
+                redirect('admin-settings');
+            }
+
+            if ($newPass !== $confirm) {
+                $_SESSION['settings_error'] = 'New password and confirmation do not match.';
+                redirect('admin-settings');
+            }
+
+            $this->model->updatePassword($userId, $newPass);
+            $_SESSION['settings_success'] = 'Password updated successfully.';
+            redirect('admin-settings');
+        }
+
+        if ($action === 'add_user') {
+            $name     = trim($_POST['new_user_name'] ?? '');
+            $email    = trim($_POST['new_user_email'] ?? '');
+            $password = $_POST['new_user_password'] ?? '';
+            $role     = ($_POST['new_user_role'] ?? 'Admin') === 'Customer' ? 'Customer' : 'Admin';
+
+            if ($name === '' || $email === '' || $password === '') {
+                $_SESSION['settings_error'] = 'Name, email, and password are required for new user.';
+                redirect('admin-settings');
+            }
+
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $_SESSION['settings_error'] = 'Please enter a valid email address.';
+                redirect('admin-settings');
+            }
+
+            if (strlen($password) < 6) {
+                $_SESSION['settings_error'] = 'Password must be at least 6 characters.';
+                redirect('admin-settings');
+            }
+
+            if ($this->model->findByEmail($email)) {
+                $_SESSION['settings_error'] = 'Email is already registered.';
+                redirect('admin-settings');
+            }
+
+            $this->model->create($name, $email, $password, $role);
+            $_SESSION['settings_success'] = 'New user added successfully.';
+            redirect('admin-settings');
+        }
+    }
+
     public function showAdminPage($viewName, $activePage = '') {
         startSession();
 
@@ -121,11 +280,41 @@ class UserController {
         $success = $_SESSION['success'] ?? 'User login successful!';
         unset($_SESSION['success']);
 
-        loadView($viewName, [
+        $viewData = [
             'user'       => $user,
             'success'    => $success,
             'activePage' => $activePage !== '' ? $activePage : strtolower($viewName)
-        ]);
+        ];
+
+        if ($viewName === 'dashboard') {
+            $viewData = array_merge($viewData, $this->getDashboardData());
+        } elseif ($viewName === 'ManageOrders') {
+            $orderModel = new Order();
+            $customerModel = new Customer();
+            $viewData['orders'] = $orderModel->getAll();
+            $viewData['customers'] = $customerModel->getAll();
+        } elseif ($viewName === 'ManageProducts') {
+            $productModel = new Product();
+            $categoryModel = new Category();
+            $viewData['products'] = $productModel->getAll();
+            $viewData['categories'] = $categoryModel->getAll();
+        } elseif ($viewName === 'ManageCategories') {
+            $categoryModel = new Category();
+            $viewData['categories'] = $categoryModel->getAll();
+        } elseif ($viewName === 'ManageCustomers') {
+            $customerModel = new Customer();
+            $viewData['customers'] = $customerModel->getAll();
+        } elseif ($viewName === 'AdminSettings') {
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                $this->handleAdminSettingsPost($user);
+            }
+            $viewData['users'] = $this->model->getAll();
+            $viewData['settingsSuccess'] = $_SESSION['settings_success'] ?? '';
+            $viewData['settingsError'] = $_SESSION['settings_error'] ?? '';
+            unset($_SESSION['settings_success'], $_SESSION['settings_error']);
+        }
+
+        loadView($viewName, $viewData);
     }
 
     public function showDashboard() {
