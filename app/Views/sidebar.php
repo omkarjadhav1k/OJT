@@ -8,18 +8,7 @@ $activePage  = $activePage ?? '';
 $userName    = trim($user['user_name'] ?? 'Admin');
 $userRole    = trim($user['role'] ?? 'Admin');
 $firstLetter = strtoupper(substr($userName ?: 'A', 0, 1));
-$userPic     = trim($user['profile_pic'] ?? '');
-$picUrl      = '';
-
-if ($userPic !== '') {
-    if (preg_match('#^https?://#i', $userPic)) {
-        $picUrl = $userPic;
-    } elseif (file_exists(__DIR__ . '/../../' . ltrim($userPic, '/'))) {
-        $picUrl = baseUrl($userPic);
-    } elseif (file_exists(__DIR__ . '/../../Public/uploads/' . ltrim($userPic, '/'))) {
-        $picUrl = baseUrl('Public/uploads/' . ltrim($userPic, '/'));
-    }
-}
+$picUrl      = resolveProfilePicUrl($user['profile_pic'] ?? '');
 ?>
 <header class="top-navbar">
     <div class="navbar-left">
@@ -38,7 +27,7 @@ if ($userPic !== '') {
         <button type="button" class="profile-trigger" id="profileTrigger" aria-expanded="false" aria-haspopup="true">
             <span class="user-avatar">
                 <?php if ($picUrl !== ''): ?>
-                    <img src="<?= clean($picUrl) ?>" alt="<?= clean($userName) ?>">
+                    <img src="<?= clean($picUrl) ?>" alt="<?= clean($userName) ?>" width="34" height="34">
                 <?php else: ?>
                     <span><?= clean($firstLetter) ?></span>
                 <?php endif; ?>

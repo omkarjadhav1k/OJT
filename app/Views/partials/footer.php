@@ -9,6 +9,10 @@
             <script src="<?= clean($scriptSrc) ?>"></script>
         <?php endforeach; ?>
     <?php endif; ?>
-    <script src="<?= clean(baseUrl('Public/js/admin.js')) ?>"></script>
+<?php
+$adminJsFile = dirname(__DIR__, 3) . '/Public/js/admin.js';
+$adminJsVer  = is_file($adminJsFile) ? (string)filemtime($adminJsFile) : '1';
+?>
+    <script src="<?= clean(baseUrl('Public/js/admin.js') . '?v=' . $adminJsVer) ?>"></script>
 </body>
 </html>

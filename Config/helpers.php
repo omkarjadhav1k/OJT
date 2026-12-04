@@ -37,3 +37,31 @@ function redirect($path) {
 function clean($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
+
+function resolveProfilePicUrl($profilePic) {
+    $pic = trim((string)$profilePic);
+    if ($pic === '') {
+        return '';
+    }
+
+    if (preg_match('#^https?://#i', $pic)) {
+        return $pic;
+    }
+
+    $rootDir  = dirname(__DIR__);
+    $relative = ltrim(str_replace('\\', '/', $pic), '/');
+
+    if (strpos($relative, '..') !== false) {
+        return '';
+    }
+
+    if (is_file($rootDir . '/' . $relative)) {
+        return baseUrl($relative);
+    }
+
+    if (is_file($rootDir . '/Public/uploads/' . $relative)) {
+        return baseUrl('Public/uploads/' . $relative);
+    }
+
+    return '';
+}

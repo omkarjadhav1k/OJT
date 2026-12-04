@@ -39,10 +39,11 @@ class UserController {
         $loggedInUser = null;
         if (!empty($_SESSION['user_id'])) {
             $loggedInUser = [
-                'user_id'    => $_SESSION['user_id'],
-                'user_name'  => $_SESSION['user_name'] ?? '',
-                'user_email' => $_SESSION['user_email'] ?? '',
-                'role'       => $_SESSION['user_role'] ?? 'Customer'
+                'user_id'     => $_SESSION['user_id'],
+                'user_name'   => $_SESSION['user_name'] ?? '',
+                'user_email'  => $_SESSION['user_email'] ?? '',
+                'role'        => $_SESSION['user_role'] ?? 'Customer',
+                'profile_pic' => $_SESSION['profile_pic'] ?? null
             ];
         }
 
@@ -85,10 +86,11 @@ class UserController {
         }
 
         session_regenerate_id(true);
-        $_SESSION['user_id']    = $user['user_id'];
-        $_SESSION['user_name']  = $user['user_name'];
-        $_SESSION['user_email'] = $user['user_email'];
-        $_SESSION['user_role']  = $user['role'];
+        $_SESSION['user_id']     = $user['user_id'];
+        $_SESSION['user_name']   = $user['user_name'];
+        $_SESSION['user_email']  = $user['user_email'];
+        $_SESSION['user_role']   = $user['role'];
+        $_SESSION['profile_pic'] = $user['profile_pic'] ?? null;
 
         if ($remember) {
             setcookie('remembered_email', $user['user_email'], time() + (86400 * 30), '/');
@@ -167,9 +169,107 @@ class UserController {
         ];
     }
 
+    private function handleProfilePicUpload($fieldName) {
+        if (!isset($_FILES[$fieldName]) || !is_array($_FILES[$fieldName])) {
+            return ['uploaded' => false, 'path' => null, 'error' => ''];
+        }
+
+        $file  = $_FILES[$fieldName];
+        $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            return ['uploaded' => false, 'path' => null, 'error' => ''];
+        }
+
+        if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+            return ['uploaded' => false, 'path' => null, 'error' => 'Profile picture exceeds the maximum allowed size of 2 MB.'];
+        }
+
+        if ($error !== UPLOAD_ERR_OK) {
+            return ['uploaded' => false, 'path' => null, 'error' => 'Failed to upload profile picture. Please try again.'];
+        }
+
+        $tmpPath = $file['tmp_name'] ?? '';
+        if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+            return ['uploaded' => false, 'path' => null, 'error' => 'Invalid file upload.'];
+        }
+
+        $maxBytes = 2 * 1024 * 1024;
+        if ((int)($file['size'] ?? 0) > $maxBytes || filesize($tmpPath) > $maxBytes) {
+            return ['uploaded' => false, 'path' => null, 'error' => 'Profile picture must be 2 MB or smaller.'];
+        }
+
+        $allowedMimes = [
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+            'image/gif'  => 'gif',
+        ];
+
+        $finfo = function_exists('finfo_open') ? finfo_open(FILEINFO_MIME_TYPE) : false;
+        $mime  = $finfo ? finfo_file($finfo, $tmpPath) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $imageInfo = @getimagesize($tmpPath);
+        $infoMime  = is_array($imageInfo) ? ($imageInfo['mime'] ?? '') : '';
+        $resolvedMime = $mime !== '' ? $mime : $infoMime;
+
+        if (!isset($allowedMimes[$resolvedMime]) || $imageInfo === false || !isset($allowedMimes[$infoMime])) {
+            return ['uploaded' => false, 'path' => null, 'error' => 'Please upload a valid JPG, PNG, WEBP, or GIF image.'];
+        }
+
+        $relativeDir = 'Public/uploads/profiles';
+        $absDir      = dirname(__DIR__, 2) . '/' . $relativeDir;
+        if (!is_dir($absDir) && !mkdir($absDir, 0755, true) && !is_dir($absDir)) {
+            return ['uploaded' => false, 'path' => null, 'error' => 'Could not prepare upload directory.'];
+        }
+
+        $filename = 'avatar_' . bin2hex(random_bytes(10)) . '.' . $allowedMimes[$resolvedMime];
+        $destPath = $absDir . '/' . $filename;
+
+        if (!move_uploaded_file($tmpPath, $destPath)) {
+            return ['uploaded' => false, 'path' => null, 'error' => 'Could not save uploaded profile picture.'];
+        }
+
+        return ['uploaded' => true, 'path' => $relativeDir . '/' . $filename, 'error' => ''];
+    }
+
+    private function deleteProfilePicFile($relativePath) {
+        $path = trim((string)$relativePath);
+        if ($path === '' || preg_match('#^https?://#i', $path)) {
+            return;
+        }
+
+        $profilesDir = realpath(dirname(__DIR__, 2) . '/Public/uploads/profiles');
+        if ($profilesDir === false) {
+            return;
+        }
+
+        $candidate = realpath(dirname(__DIR__, 2) . '/' . ltrim(str_replace('\\', '/', $path), '/'));
+        if ($candidate !== false && is_file($candidate) && strpos($candidate, $profilesDir . DIRECTORY_SEPARATOR) === 0) {
+            @unlink($candidate);
+        }
+    }
+
     private function handleAdminSettingsPost($user) {
-        $action = $_POST['action'] ?? '';
+        if (empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $_SESSION['settings_error'] = 'Uploaded file is too large.';
+            redirect('admin-settings');
+        }
+
+        $action = $_POST['action_override'] ?? ($_POST['action'] ?? '');
         $userId = (int)$user['user_id'];
+
+        if ($action === 'remove_profile_pic') {
+            $oldPic = $user['profile_pic'] ?? '';
+            $this->model->updateProfilePic($userId, null);
+            $this->deleteProfilePicFile($oldPic);
+            $_SESSION['profile_pic'] = null;
+            $_SESSION['settings_success'] = 'Profile picture removed successfully.';
+            redirect('admin-settings');
+        }
 
         if ($action === 'update_profile') {
             $name  = trim($_POST['user_name'] ?? '');
@@ -191,7 +291,20 @@ class UserController {
                 redirect('admin-settings');
             }
 
+            $upload = $this->handleProfilePicUpload('profile_pic');
+            if ($upload['error'] !== '') {
+                $_SESSION['settings_error'] = $upload['error'];
+                redirect('admin-settings');
+            }
+
             $this->model->updateProfile($userId, $name, $email);
+            if ($upload['uploaded']) {
+                $oldPic = $user['profile_pic'] ?? '';
+                $this->model->updateProfilePic($userId, $upload['path']);
+                $this->deleteProfilePicFile($oldPic);
+                $_SESSION['profile_pic'] = $upload['path'];
+            }
+
             $_SESSION['user_name']  = $name;
             $_SESSION['user_email'] = $email;
             $_SESSION['settings_success'] = 'Profile updated successfully.';
@@ -254,7 +367,13 @@ class UserController {
                 redirect('admin-settings');
             }
 
-            $this->model->create($name, $email, $password, $role);
+            $upload = $this->handleProfilePicUpload('new_user_profile_pic');
+            if ($upload['error'] !== '') {
+                $_SESSION['settings_error'] = $upload['error'];
+                redirect('admin-settings');
+            }
+
+            $this->model->create($name, $email, $password, $role, $upload['path']);
             $_SESSION['settings_success'] = 'New user added successfully.';
             redirect('admin-settings');
         }
@@ -271,12 +390,15 @@ class UserController {
         $user = $this->model->getById($_SESSION['user_id']);
 
         if (!$user || !$this->isAdminRole($user['role'] ?? '')) {
-            unset($_SESSION['user_id'], $_SESSION['user_name'], $_SESSION['user_email'], $_SESSION['user_role']);
+            unset($_SESSION['user_id'], $_SESSION['user_name'], $_SESSION['user_email'], $_SESSION['user_role'], $_SESSION['profile_pic']);
             $_SESSION['error'] = 'Access denied. Admin privileges required.';
             redirect('login');
         }
 
-        $_SESSION['user_role'] = $user['role'];
+        $_SESSION['user_name']   = $user['user_name'];
+        $_SESSION['user_email']  = $user['user_email'];
+        $_SESSION['user_role']   = $user['role'];
+        $_SESSION['profile_pic'] = $user['profile_pic'] ?? null;
         $success = $_SESSION['success'] ?? 'User login successful!';
         unset($_SESSION['success']);
 

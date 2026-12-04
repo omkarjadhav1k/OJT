@@ -8,13 +8,13 @@ class User {
     }
 
     public function getAll() {
-        $sql = "SELECT user_id, user_name, user_email, role, created_at FROM users ORDER BY user_id DESC";
+        $sql = "SELECT user_id, user_name, user_email, role, profile_pic, created_at FROM users ORDER BY user_id DESC";
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll();
     }
 
     public function getById($id) {
-        $sql = "SELECT user_id, user_name, user_email, role, created_at FROM users WHERE user_id = ?";
+        $sql = "SELECT user_id, user_name, user_email, role, profile_pic, created_at FROM users WHERE user_id = ?";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$id]);
         return $stmt->fetch();
@@ -27,11 +27,11 @@ class User {
         return $stmt->fetch();
     }
 
-    public function create($name, $email, $password, $role = 'Customer') {
+    public function create($name, $email, $password, $role = 'Customer', $profilePic = null) {
         $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
-        $sql = "INSERT INTO users (user_name, user_email, user_password, role) VALUES (?, ?, ?, ?)";
+        $sql = "INSERT INTO users (user_name, user_email, user_password, role, profile_pic) VALUES (?, ?, ?, ?, ?)";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([$name, $email, $hashedPassword, $role]);
+        $stmt->execute([$name, $email, $hashedPassword, $role, $profilePic]);
         return $this->db->lastInsertId();
     }
 
@@ -59,6 +59,12 @@ class User {
         $sql = "UPDATE users SET user_name = ?, user_email = ? WHERE user_id = ?";
         $stmt = $this->db->prepare($sql);
         return $stmt->execute([$name, $email, $id]);
+    }
+
+    public function updateProfilePic($id, $profilePic) {
+        $sql = "UPDATE users SET profile_pic = ? WHERE user_id = ?";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([$profilePic, $id]);
     }
 
     public function updatePassword($id, $newPassword) {
